@@ -1,0 +1,58 @@
+# Keeps this fork (supriyo100/genai-langchain-tutorials) up to date with the
+# original repo (sourangshupal/genai-langchain-tutorials).
+#
+# Pull-only from upstream: this workflow fetches upstream and pushes the merged
+# result to THIS repository. It never pushes to upstream.
+
+name: Sync from upstream
+
+on:
+  schedule:
+    - cron: "0 3 * * *"   # daily at 03:00 UTC
+  workflow_dispatch:        # manual "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/sourangshupal/genai-langchain-tutorials.git
+  UPSTREAM_BRANCH: main
+  TARGET_BRANCH: main
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_BRANCH }}
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream (read-only)
+        run: |
+          git remote add upstream "$UPSTREAM_URL"
+          git remote set-url --push upstream DISABLED   # never push to upstream
+          git fetch upstream "$UPSTREAM_BRANCH"
+
+      - name: Merge upstream into ${{ env.TARGET_BRANCH }}
+        run: |
+          if git merge-base --is-ancestor "upstream/$UPSTREAM_BRANCH" HEAD; then
+            echo "Already up to date with upstream."
+            exit 0
+          fi
+          # Fails (and stops the job) on conflicts, so nothing is pushed;
+          # resolve locally with: git pull origin main && git push
+          git merge --no-edit "upstream/$UPSTREAM_BRANCH"
+
+      - name: Push to this repo only
+        run: git push origin "HEAD:$TARGET_BRANCH"
